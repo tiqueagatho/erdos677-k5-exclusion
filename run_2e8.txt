@@ -1,0 +1,1 @@
+LIM=200000000 colisiones_disjuntas=0 solapadas=4
