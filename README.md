@@ -70,6 +70,10 @@ counterexample.
 The partitioned path was validated against the in-RAM u256 verifier at $10^{5}$, $3\cdot10^{6}$
 and $3\cdot10^{7}$ (and across bucket counts 64/256/512): identical counts ($0$ disjoint / $4$
 overlapping) at every bound, so the low-memory path and the in-RAM path agree before scaling
+to $10^{9}$. The full $10^{9}$ sweep was additionally **cross-checked in a second language**
+(a Node.js/BigInt hash-partitioned implementation over 4096 buckets): it reproduces exactly
+$0$ disjoint / $4$ overlapping (`xcheck_k5_1e9.txt`), so the headline number does not rest on a
+single implementation.
 to $10^{9}$. An alternative external-sort pipeline (`emisor_k5` + `exsort3` + `escaner_k5`) is
 included for reference but was not used at $10^{9}$: it needed raw + chunks + sorted output
 simultaneously (~108 GB) and created thousands of merge runs, so the partitioned sweep replaced
