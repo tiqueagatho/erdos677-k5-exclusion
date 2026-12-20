@@ -23,7 +23,7 @@ Per the [Erdős Problem a Day tracker](https://erdosproblemaday.com/problem/677)
 (accessed 2026-12-19/20):
 
 - $k=2,3,4$ closed.
-- **k=6 is proved closed** by third parties (MaxwellLaw, \`erdos-677-research\`, checkpoint
+- **k=6 is proved closed** by third parties (MaxwellLaw, `erdos-677-research`, checkpoint
   2026-10-25: reduction to four elliptic curves + effective elliptic logarithms; also
   Julsgaard, Zhang/Kawane). Our k=6 work is therefore only an **independent confirmation**,
   not a new theorem. We keep it because it independently reproduces both the zero-disjoint
@@ -40,38 +40,40 @@ Our contribution is thus: (a) a widened, dual-verified exclusion for the one ope
 
 In-RAM verifier (good up to $\sim 2\cdot10^{8}$ where $M(n,5)$ fits in 128 bits):
 
-\`\`\`sh
+```sh
 rustc -O verificador_677.rs -o verif677 && ./verif677 200000000
 # LIM=200000000 colisiones_disjuntas=0 solapadas=4
-\`\`\`
+```
 
-For $n$ up to $10^{9}$, $M(n,5)$ needs 149 bits (so it no longer fits in 128), and a
-$10^{9}$-entry hash map would OOM on this machine (a local LLM holds most of the RAM). We use
-a **hash-partitioned** sweep: scatter compact records [hash64(M(n,5))][n_u32] into buckets,
-then resolve each bucket by recomputing the exact u256 value (the hash is only a filter, so
-there are no false positives). Peak RAM is one bucket; peak disk ~12 GB.
+To $10^{9}$ with bounded RAM/disk. At $n=10^{9}$, $M(n,5)$ needs 149 bits (no longer fits in
+128), and a $10^{9}$-entry hash map OOMs on this machine (a local LLM holds most of the RAM).
+We use a **hash-partitioned** sweep: scatter compact records `[hash64(M(n,5))][n_u32]` into
+buckets, then resolve each bucket by recomputing the exact u256 value (the hash is only a
+filter, so there are no false positives). Peak RAM is one bucket; peak disk ~12 GB.
 
-\`\`\`sh
-rustc -O emisor_k5.rs   -o emisor_k5     # emits 36-byte records [M(n,5) u256 BE][n u32 BE]
-rustc -O exsort3.rs     -o exsort3       # external merge sort over whole 36-byte records
-rustc -O escaner_k5.rs  -o escaner_k5    # scans equal-value runs, counts disjoint/overlap
-./emisor_k5 0 1000000000 > raw.bin
-./exsort3 raw.bin sorted.bin
-./escaner_k5 < sorted.bin
-\`\`\`
+```sh
+rustc -O part_k5.rs -o part_k5
+./part_k5 1000000000 2048   # writes/removes its own bucket files under a scratch dir
+# N=1000000000 buckets=2048 colisiones_disjuntas=0 solapadas=4   (~327 s)
+```
 
 Expected exact output of the full sweep:
 
-\`\`\`
+```
 colisiones_disjuntas=0 solapadas=4
-\`\`\`
+```
 
-The four overlapping pairs for k=5 are exactly $(n,m)\in\{(0,1),(4,5),(9,10),(14,15)\}$, all with
-gap $m-n=1$; none satisfies $m\ge n+5$, so the disjoint filter discards no genuine counterexample.
+The four overlapping pairs for k=5 are exactly $(n,m)\in\{(0,1),(4,5),(9,10),(14,15)\}$, all
+with gap $m-n=1$; none satisfies $m\ge n+5$, so the disjoint filter discards no genuine
+counterexample.
 
-The pipeline was validated against the in-RAM u256 verifier at $10^{5}$, $3\cdot10^{6}$ and
-$3\cdot10^{7}$: identical counts ($0$ disjoint / $4$ overlapping) at every bound, so the
-low-memory path and the in-RAM path agree before scaling to $10^{9}$.
+The partitioned path was validated against the in-RAM u256 verifier at $10^{5}$, $3\cdot10^{6}$
+and $3\cdot10^{7}$ (and across bucket counts 64/256/512): identical counts ($0$ disjoint / $4$
+overlapping) at every bound, so the low-memory path and the in-RAM path agree before scaling
+to $10^{9}$. An alternative external-sort pipeline (`emisor_k5` + `exsort3` + `escaner_k5`) is
+included for reference but was not used at $10^{9}$: it needed raw + chunks + sorted output
+simultaneously (~108 GB) and created thousands of merge runs, so the partitioned sweep replaced
+it.
 
 ## Method
 
@@ -80,8 +82,8 @@ $v$ differ by $\ge k$; otherwise it is an *overlapping* coincidence (windows sha
 reported separately to keep the filter auditable. At $10^{9}$ we cannot residency a
 $10^{9}$-key hash map, so we emit fixed-width binary records, sort them externally (chunked
 merge with a binary heap, RAM bounded by chunk size), and scan equal-key runs. Note: GNU
-\`sort\` is unusable here because the binary records contain $0\text{x}0A$ bytes; sorting must be
-done over whole records, which is what \`exsort3\` guarantees.
+`sort` is unusable here because the binary records contain $0\text{x}0A$ bytes; sorting must be
+done over whole records, which is what `exsort3` guarantees.
 
 ## Scope — what this does NOT claim
 
@@ -91,11 +93,11 @@ done over whole records, which is what \`exsort3\` guarantees.
 
 ## Files
 
-- \`verificador_677.rs\` — primary k=5 verifier (Rust, u128), range to $2\cdot10^{8}$.
-- \`verificador_677_k5_u256.rs\` — k=5 verifier with self-contained 256-bit arithmetic.
-- \`emisor_k5.rs\`, \`exsort3.rs\`, \`escaner_k5.rs\` — low-memory external-sort pipeline.
-- \`verificador_677_k6.rs\` — k=6 verifier (u256) reproducing the closed case.
-- \`run_*.txt\` — recorded outputs.
+- `verificador_677.rs` — primary k=5 verifier (Rust, u128), range to $2\cdot10^{8}$.
+- `verificador_677_k5_u256.rs` — k=5 verifier with self-contained 256-bit arithmetic.
+- `emisor_k5.rs`, `exsort3.rs`, `escaner_k5.rs` — low-memory external-sort pipeline.
+- `verificador_677_k6.rs` — k=6 verifier (u256) reproducing the closed case.
+- `run_*.txt` — recorded outputs.
 
 ## Provenance
 
