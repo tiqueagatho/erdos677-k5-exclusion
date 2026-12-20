@@ -89,6 +89,29 @@ merge with a binary heap, RAM bounded by chunk size), and scan equal-key runs. N
 `sort` is unusable here because the binary records contain $0\text{x}0A$ bytes; sorting must be
 done over whole records, which is what `exsort3` guarantees.
 
+## Lean4 status of the problem
+
+The general conjecture is **not** proved in Lean 4 as of 2026-12-20. It is only *stated* there:
+the DeepMind [`formal-conjectures`](https://github.com/google-deepmind/formal-conjectures) repo
+contains `FormalConjectures/ErdosProblems/677.lean`, tagged `research open`, whose main theorem
+ends in `sorry` (last touched by commit `6fbb54f`, 2026-09-18):
+
+```lean
+@[category research open, AMS 11]
+theorem erdos_677 :
+    ∀ (m n k : ℕ), k > 0 → m ≥ n + k → lcmInterval m k ≠ lcmInterval n k := by
+  sorry
+```
+
+A separate community package (Ethan Cheung Wang, reviewed on the Erdős Problem a Day tracker,
+2026-12-12) was marked **VERIFIED as a formalization**: it proves the statement for block
+lengths 1, 2 and 4 (and two shift regimes) against the same `Finset.lcmInterval` definition.
+That is not a proof of the general problem, nor of the open $k=5$/$k=6$ cases.
+
+Our sweep is therefore computational evidence supporting an *open* conjecture, not something a
+Lean artifact supersedes: no machine-checked proof of $M(m,k)\neq M(n,k)$ for all $m\ge n+k$
+exists yet. A natural next step toward the formal side would be to turn our finite-range
+exclusion into a `decide`-able / `native_decide` certificate over the verified buckets.
 ## Scope — what this does NOT claim
 
 - It does **not** disprove or close #677 for general $k$. That requires the curve analysis.
