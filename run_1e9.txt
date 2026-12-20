@@ -1,2 +1,3 @@
 N=1000000000 buckets=2048 colisiones_disjuntas=0 solapadas=4
-seg=327 (hash-partitioned sweep, part_k5)
+seg=327 (Rust hash-partitioned sweep, part_k5)
+cross-check JS/BigInt particionado (4096 buckets): disjoint=0 overlap=4 (coincide)

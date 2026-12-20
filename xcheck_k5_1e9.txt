@@ -1,0 +1,2 @@
+JS_1e9_particionado disjoint=0 overlap=4
+(node, BigInt, hash-partitioned 4096 buckets; independent of the Rust part_k5)
