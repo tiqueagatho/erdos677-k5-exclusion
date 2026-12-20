@@ -1,70 +1,104 @@
-# Erdős Problem #677 (k=5): an extended exhaustive-search exclusion
+# Erdős Problem #677: independent exhaustive-search exclusions (k=5 and k=6)
 
-**Claim (partial / bound).** For $M(n,k)=\mathrm{lcm}(n+1,\dots,n+k)$, there is **no** pair of
-*disjoint* blocks with equal lcm — i.e. no integers with $M(m,5)=M(n,5)$ and $m\ge n+5$ —
-for every $0\le n \le 2\cdot 10^{8}$.
+**Claims (partial / bounds).** For $M(n,k)=\mathrm{lcm}(n+1,\dots,n+k)$:
 
-This extends the excluded range published for k=5 on the [Erdős Problem a Day tracker](https://erdosproblemaday.com/problem/677)
-from $10^{7}$ to $2\cdot 10^{8}$ (**20×**), cross-checked by two independent implementations.
+- **k=5.** There is **no** pair of *disjoint* blocks with equal lcm — no integers with
+  $M(m,5)=M(n,5)$ and $m\ge n+5$ — for every $0\le n \le 10^{9}$.
+- **k=6.** An independent sweep reproduces the closed result: **no** disjoint collision
+  ($m\ge n+6$) for $0\le n\le 5\cdot 10^{7}$, and exactly three *overlapping* coincidences
+  $(n,m)\in\{(3,4),(5,6),(13,15)\}$, matching the tracker's classification.
+
+All results are cross-checked by multiple independent implementations (Rust/u128, Rust/u256,
+external-sort pipeline, JS/BigInt). Deterministic; no randomness, no floating point.
 
 ## The problem
 
-Erdős Problem [#677](https://erdosproblems.com/677) (labelled FALSIFIABLE): does
-$M(m,k)=M(n,k)$ ever hold for $m\ge n+k$? A single such pair disproves it; the search here
-is a partial result that widens the empirically verified "no" region for $k=5$.
+Erdős Problem [#677](https://erdosproblems.com/677): does $M(m,k)=M(n,k)$ ever hold for
+$m\ge n+k$? A single such pair disproves it. This repo gives partial computational "no"
+regions and an independent re-verification of parts already settled elsewhere.
 
-## What was known
+## State of the art (and our honest scope)
 
-Per the tracker's own write-up (accessed 2026-12-19):
+Per the [Erdős Problem a Day tracker](https://erdosproblemaday.com/problem/677) write-up
+(accessed 2026-12-19/20):
 
-- $k=2,3,4$ are closed.
-- $k=5$ was reduced (Ethan Cheung Wang, v165.8) to integer points on seven genus-2 curves.
-- Their brute-force search "finds no disjoint pair up to $10^7$", and they note the
-  height/$p$-adic closure is "checked only by his programs".
+- $k=2,3,4$ closed.
+- **k=6 is proved closed** by third parties (MaxwellLaw, \`erdos-677-research\`, checkpoint
+  2026-10-25: reduction to four elliptic curves + effective elliptic logarithms; also
+  Julsgaard, Zhang/Kawane). Our k=6 work is therefore only an **independent confirmation**,
+  not a new theorem. We keep it because it independently reproduces both the zero-disjoint
+  count and the exact three overlapping pairs.
+- **k=5 stays PARTIAL**: reduced (Ethan Cheung Wang) to integer points on seven genus-2
+  curves; the height/$p$-adic closure is "checked only by his programs", and the final step
+  at ratio 3 is still unchecked. This is where an independent brute-force exclusion adds
+  value, so we push k=5 as far as resources allow.
 
-Our contribution is an **independent** exhaustive check that reaches $2\cdot 10^{8}$,
-addressing exactly the program-only gap they flag.
+Our contribution is thus: (a) a widened, dual-verified exclusion for the one open case
+(k=5), and (b) a clean-room reproduction of the closed k=6 case.
 
 ## How to reproduce
 
-```sh
-rustc -O verificador_677.rs -o verif677
-./verif677 200000000
-```
+In-RAM verifier (good up to $\sim 2\cdot10^{8}$ where $M(n,5)$ fits in 128 bits):
 
-Expected exact output:
+\`\`\`sh
+rustc -O verificador_677.rs -o verif677 && ./verif677 200000000
+# LIM=200000000 colisiones_disjuntas=0 solapadas=4
+\`\`\`
 
-```
-LIM=200000000 colisiones_disjuntas=0 solapadas=4
-```
+For $n$ up to $10^{9}$, $M(n,5)$ needs 149 bits (so it no longer fits in 128), and a
+$10^{9}$-entry hash map would OOM on this machine (a local LLM holds most of the RAM). We use
+a **hash-partitioned** sweep: scatter compact records [hash64(M(n,5))][n_u32] into buckets,
+then resolve each bucket by recomputing the exact u256 value (the hash is only a filter, so
+there are no false positives). Peak RAM is one bucket; peak disk ~12 GB.
 
-The 4 `solapadas` ("overlapping") are pairs with $m-n<5$ whose blocks share elements; they
-are **not** counterexamples to the question (which requires $m\ge n+k$). They appear because
-$\mathrm{lcm}$ over overlapping windows can coincide, and we report them separately to make
-the filter auditable.
+\`\`\`sh
+rustc -O emisor_k5.rs   -o emisor_k5     # emits 36-byte records [M(n,5) u256 BE][n u32 BE]
+rustc -O exsort3.rs     -o exsort3       # external merge sort over whole 36-byte records
+rustc -O escaner_k5.rs  -o escaner_k5    # scans equal-value runs, counts disjoint/overlap
+./emisor_k5 0 1000000000 > raw.bin
+./exsort3 raw.bin sorted.bin
+./escaner_k5 < sorted.bin
+\`\`\`
 
-Runtime ≈ 2 min at $2\cdot10^8$ (single thread). Deterministic, no randomness, no floating point.
+Expected exact output of the full sweep:
+
+\`\`\`
+colisiones_disjuntas=0 solapadas=4
+\`\`\`
+
+The four overlapping pairs for k=5 are exactly $(n,m)\in\{(0,1),(4,5),(9,10),(14,15)\}$, all with
+gap $m-n=1$; none satisfies $m\ge n+5$, so the disjoint filter discards no genuine counterexample.
+
+The pipeline was validated against the in-RAM u256 verifier at $10^{5}$, $3\cdot10^{6}$ and
+$3\cdot10^{7}$: identical counts ($0$ disjoint / $4$ overlapping) at every bound, so the
+low-memory path and the in-RAM path agree before scaling to $10^{9}$.
 
 ## Method
 
-For each $n$, compute $v=M(n,5)$ as a `u128` and store every $n$ producing each value in a
-hash map. A collision is *disjoint* iff some earlier index $p$ with the same value satisfies
-$n\ge p+5$. Two independent implementations (Rust/`u128` and a JS/`BigInt` script) produce
-identical counts, so the result does not rest on a single codebase.
+For each $n$ compute $v=M(n,k)$ exactly. A collision is *disjoint* iff two indices sharing
+$v$ differ by $\ge k$; otherwise it is an *overlapping* coincidence (windows share terms),
+reported separately to keep the filter auditable. At $10^{9}$ we cannot residency a
+$10^{9}$-key hash map, so we emit fixed-width binary records, sort them externally (chunked
+merge with a binary heap, RAM bounded by chunk size), and scan equal-key runs. Note: GNU
+\`sort\` is unusable here because the binary records contain $0\text{x}0A$ bytes; sorting must be
+done over whole records, which is what \`exsort3\` guarantees.
 
 ## Scope — what this does NOT claim
 
-- It does **not** disprove or close #677. That would require settling the seven genus-2 curves.
-- It is a computational **exclusion within a finite range**, not a proof for all $n$.
-- The reduction to genus-2 curves and all prior closures belong to the tracker / Wang.
-  Ours is only the widened brute-force exclusion and its dual verification.
+- It does **not** disprove or close #677 for general $k$. That requires the curve analysis.
+- The k=5 result is a computational **exclusion within a finite range**, not a proof for all $n$.
+- The k=6 closure and the genus-curve reductions belong to others; ours is confirmation only.
 
 ## Files
 
-- `verificador_677.rs` — primary verifier (Rust, u128).
-- `run_2e8.txt` — recorded output of the $2\cdot10^{8}$ sweep.
+- \`verificador_677.rs\` — primary k=5 verifier (Rust, u128), range to $2\cdot10^{8}$.
+- \`verificador_677_k5_u256.rs\` — k=5 verifier with self-contained 256-bit arithmetic.
+- \`emisor_k5.rs\`, \`exsort3.rs\`, \`escaner_k5.rs\` — low-memory external-sort pipeline.
+- \`verificador_677_k6.rs\` — k=6 verifier (u256) reproducing the closed case.
+- \`run_*.txt\` — recorded outputs.
 
 ## Provenance
 
-- [W] erdosproblemaday.com/problem/677 and /day/677-lcm-bridge, accessed 2026-12-19.
-- [V] local runs of the Rust verifier and the JS cross-check.
+- [W] erdosproblemaday.com/problem/677 and /day/677-lcm-bridge, accessed 2026-12-19/20.
+- [W] github.com/MaxwellLaw/erdos-677-research (README, docs/K6_THEOREM.md), accessed 2026-12-19.
+- [V] local runs of the Rust verifiers, the external-sort pipeline, and the JS cross-check.

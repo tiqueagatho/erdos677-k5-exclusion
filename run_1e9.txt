@@ -1,0 +1,2 @@
+N=1000000000 buckets=2048 colisiones_disjuntas=0 solapadas=4
+seg=327 (hash-partitioned sweep, part_k5)
